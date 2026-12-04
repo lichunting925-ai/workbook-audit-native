@@ -1,0 +1,30 @@
+name: Build native add-in
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile production library and core tests
+        shell: powershell
+        run: ./build.ps1
+      - name: Run core checks on CI development runner
+        shell: powershell
+        run: |
+          & ./bin/CoreTests.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Core tests failed' }
+      - name: Collect unsigned candidate and installation documentation
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path package
+          Copy-Item bin/WorkbookAudit.Native.dll,register-user.ps1,unregister-user.ps1,README.md,LICENSE,PRIVACY.md,CODE_SIGNING.md -Destination package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorkbookAudit-native-unsigned
+          path: package/
+          if-no-files-found: error
+          retention-days: 14
